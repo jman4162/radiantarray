@@ -1,0 +1,127 @@
+[build-system]
+# hatchling 1.32 emits Metadata-Version 2.5, which older twine releases reject.
+requires = ["hatchling>=1.27,<1.32"]
+build-backend = "hatchling.build"
+
+[project]
+name = "radiantarray"
+version = "0.1.0"
+description = "Infinite-array design of wideband, wide-scan, single- and dual-polarized printed phased-array radiators"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "John Hodge" }]
+keywords = [
+  "antenna",
+  "antenna-arrays",
+  "computational-electromagnetics",
+  "connected-slot-array",
+  "dual-polarization",
+  "electromagnetics",
+  "floquet",
+  "method-of-moments",
+  "mutual-coupling",
+  "phased-array",
+  "scan-blindness",
+  "tightly-coupled-dipole-array",
+  "ultrawideband",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Intended Audience :: Telecommunications Industry",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering",
+  "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+  "Topic :: Scientific/Engineering :: Physics",
+  "Typing :: Typed",
+]
+dependencies = ["numpy>=2.0", "scipy>=1.15"]
+
+[project.optional-dependencies]
+pam = ["phased-array-modeling>=1.9"]
+
+[project.urls]
+Homepage = "https://github.com/jman4162/radiantarray"
+Documentation = "https://jman4162.github.io/radiantarray/"
+Source = "https://github.com/jman4162/radiantarray"
+Issues = "https://github.com/jman4162/radiantarray/issues"
+Changelog = "https://github.com/jman4162/radiantarray/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+test = ["pytest>=8.3", "pytest-cov>=6.0"]
+lint = ["mypy>=1.15", "ruff>=0.12"]
+# For examples/figures.py; the package itself draws nothing.
+figures = ["matplotlib>=3.8"]
+docs = ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.27"]
+# Packages that read the exports, and an independent finite-array solver for cross-checks.
+consumers = [
+  "phased-array-modeling>=1.9",
+  "phased-array-systems>=0.15",
+  "opensatcom>=0.8",
+  "edgecem>=0.1; python_version < '3.14'",
+]
+dev = [
+  { include-group = "test" },
+  { include-group = "lint" },
+  { include-group = "docs" },
+  { include-group = "figures" },
+  { include-group = "consumers" },
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/radiantarray"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "docs", "README.md", "LICENSE", "CHANGELOG.md", "CITATION.cff"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+extend-select = ["B", "I", "UP", "C4", "SIM", "RET", "PT", "NPY", "RUF", "D", "ARG", "PTH"]
+ignore = [
+  "D105",
+  "D107",
+  "D203",
+  "D213",
+  "D401",
+  "RUF001", # Greek letters and minus signs in strings are deliberate
+  "RUF002",
+  "RUF003",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ARG"]
+"examples/**" = ["D"]
+
+[tool.mypy]
+strict = true
+warn_unreachable = true
+files = ["src/radiantarray"]
+
+[[tool.mypy.overrides]]
+module = ["scipy.*", "phased_array.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+filterwarnings = ["error"]
+markers = [
+  "slow: minutes rather than seconds",
+  "consumers: needs the packages that read the exports",
+]

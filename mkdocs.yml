@@ -1,0 +1,48 @@
+site_name: radiantarray
+site_description: Infinite-array design of wideband, wide-scan printed phased-array radiators
+site_url: https://jman4162.github.io/radiantarray/
+repo_url: https://github.com/jman4162/radiantarray
+repo_name: jman4162/radiantarray
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - content.code.copy
+
+exclude_docs: |
+  superpowers/
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            docstring_style: numpy
+            show_source: false
+
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Quickstart: quickstart.md
+  - Worked designs: designs.md
+  - Accuracy: validation.md
+  - How it works: theory.md
+  - Antenna stack: integration.md
+  - Reference: reference.md

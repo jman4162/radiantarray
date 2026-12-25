@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "radiantarray: Infinite-array design of wideband, wide-scan printed phased-array radiators"
+abstract: "Infinite-array design of wideband, wide-scan, single- and dual-polarized printed phased-array radiators."
+type: software
+authors:
+  - family-names: Hodge
+    given-names: John
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/jman4162/radiantarray"
