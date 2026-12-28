@@ -5,7 +5,7 @@ test or use the package: the test suite reads the stored curves in `tests/data/f
 
 | Solver | What it solves here |
 |---|---|
-| [openEMS](https://www.openems.de/) 0.37.0 (FDTD) | Both designs, scanned, with the feed of radiantarray |
+| [openEMS](https://www.openems.de/) 0.37.0 (FDTD) | Both designs and Table III of Syed et al., scanned, with the feed of radiantarray |
 | [EMerge](https://github.com/FennisRobert/EMerge) 3.0.10 (FEM) | The dipoles at true scan angles, with lumped ports |
 | [EdgeFEM](https://github.com/jman4162/EdgeFEM) 1.1.1 (FEM) | The dipoles at broadside |
 
@@ -41,18 +41,53 @@ afterwards by circuit algebra.
 - The usual pulse has content at zero frequency, which stays on lossless metal as a static field.
   `openems_run.py` uses one that has none.
 - A magnetic wall in openEMS lies half a cell inside the last grid line.
+- Patch sheets need cells of 0.08 mm above and below them. On 0.12 mm the slot design differed from
+  radiantarray by 0.25 in VSWR at 14 GHz, and on 0.08 mm by 0.10. `patch_check.py` shows the effect
+  of the mesh on the slabs alone.
+- Dipoles of the other polarization that lie on a mirror wall carry no voltage, but their resistors
+  and capacitors still belong in the model. Left out, the open gaps rang near 8.5 GHz, and openEMS
+  and EMerge were up to 0.45 apart in VSWR instead of 0.05.
+- A lumped port is uniform across the cell, and the field of a scanned sheet is not. On a cell of
+  2 mm EMerge missed the ideal sheet by up to 4.0 percent at 60 degrees, over the tolerance of 2.
+  `emerge_sheet.py` shows that it matches the exact answer for such a port within 0.2 percent on the
+  finer mesh, and that on a cell of 0.5 mm it meets the ideal sheet within 0.5 percent.
+- A run stops early once its fields have died out. The recorded signal must be faded out over the
+  planned length of the run, not over the shorter record.
 
 ## Run it
 
+Everything needs radiantarray. openEMS runs in Docker, and its image takes 4.6 GB.
+
 ```bash
-docker build -t radiantarray-openems:0.37.0 \
-  --build-arg OPENEMS_COMMIT=974294ba7d812ef5a46a4760593057aee7ce6866 docker/  # from antenna-cad
-python sheet_check.py          # exact case, half a minute
-python jobs.py puma            # published case, a few minutes
+docker build -t radiantarray-openems:0.37.0 .
+python sheet_check.py                 # exact case, half a minute
+python jobs.py puma                   # published case, a few minutes
 python puma_check.py
-python jobs.py dipoles slots syed   # a night on a 14-core laptop
-python compare.py dipoles --write
+python jobs.py dipoles slots syed     # a night on a 14-core laptop
+python compare.py dipoles --write     # then the same for slots and syed
+python jobs.py =slots-gap-one-fine =slots-gap-one-absorber   # repeats; see jobs.py --list
+python repeat_check.py
 ```
 
-`emerge_sheet.py`, `emerge_dipoles.py` and `edgefem_dipoles.py` run in the environments of their
-solvers. Raw signals go to `~/code/radiantarray-runs`.
+EMerge and EdgeFEM need environments of their own, and `port_check.py` expects these files:
+
+```bash
+python emerge_sheet.py
+python emerge_dipoles.py 0.15 0.35 ~/code/radiantarray-runs/emerge.csv
+python edgefem_dipoles.py 0.5 ~/code/radiantarray-runs/edgefem-0.5.csv
+python port_check.py --write          # in the environment of radiantarray
+```
+
+| Script | Compares |
+|---|---|
+| `sheet_check.py`, `emerge_sheet.py` | openEMS and EMerge with the ideal current sheet |
+| `puma_check.py` | The blind angle of PUMA Table IV with HFSS |
+| `patch_check.py` | The patch slabs alone, meshed and as sheets |
+| `compare.py` | openEMS with radiantarray; `--shift` fits a frequency shift |
+| `repeat_check.py` | openEMS with itself: mesh, absorber, driven cell, patch alignment |
+| `port_check.py` | EMerge and EdgeFEM with openEMS |
+| `cst_check.py` | CST, openEMS and radiantarray on Table III of Syed et al. |
+
+Raw signals go to `~/code/radiantarray-runs`. In the stored curves the column `port` names the
+polarization of the dipoles. For the slots it says what lies over the middle of the feed, a `gap`
+between patches or a `patch`.

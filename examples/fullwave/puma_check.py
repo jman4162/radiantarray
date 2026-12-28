@@ -3,7 +3,11 @@
 Eight cells between mirror walls give phase steps of 22.5 degrees. Each step has its own blind
 frequency, a peak of the reflection when the element is matched at broadside. The three steps
 around the published point are interpolated to 21.5 GHz.
+
+    python puma_check.py [run]      the run is puma-x-line-8 unless another is named
 """
+
+import sys
 
 import numpy as np
 from cells import designs
@@ -68,4 +72,4 @@ def main(folder="puma-x-line-8"):
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:])

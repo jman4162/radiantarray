@@ -66,11 +66,23 @@ def direction(frequency, step, shape, pitch):
     return kt, float(np.degrees(np.arcsin(sine))) if sine < 1 else float("nan")
 
 
+def from_cell(z, kt, cell):
+    """The two-port matrices of a square of cells with the phases that radiantarray gives them.
+
+    Two things differ. Phases here count from the ports, those of radiantarray from the corner of
+    the lattice. And the fields of the x and y ports go as ``cos cos`` and ``sin sin``, whose parts
+    in ``exp(-j (kx x + ky y))`` have opposite signs. Neither changes the VSWR.
+    """
+    ports = [p for sheet in cell.sheets for p in sheet.ports]
+    turn = [s * np.exp(1j * (kt @ (p.x, p.y))) for s, p in zip((1, -1), ports, strict=True)]
+    return z * np.array(turn) / np.array(turn)[:, None]
+
+
 def dipoles(shape, frequencies, tag="", keep=1.0):
     """Impedance matrices of the dipoles, ``{(polarizations, step): z}``."""
     pols = ["x", "y"]
-    lattice = designs()["dipoles"][0].lattice
-    pitch = (lattice.dx, lattice.dy)
+    cell = designs()["dipoles"][0]
+    pitch = (cell.lattice.dx, cell.lattice.dy)
     found = {}
     groups = [["x", "y"]] if shape == "square" else [[p] for p in pols]
     for group in groups:
@@ -81,13 +93,15 @@ def dipoles(shape, frequencies, tag="", keep=1.0):
         runs = {e: modes(RUNS / n, frequencies, keep) for e, n in names.items()}
         for step in steps(shape):
             # The sources of the square sit on a zero of step (2, 2), which never radiates in band.
-            if np.isnan(direction(max(frequencies), step, shape, pitch)[1]):
+            kt, theta = direction(max(frequencies), step, shape, pitch)
+            if np.isnan(theta):
                 continue
             y = np.empty((len(frequencies), len(ends), len(ends)), complex)
             for i, row in enumerate(ends):
                 for j, column in enumerate(ends):
                     y[:, i, j] = runs[column][(row, *step)]
-            found[("".join(group), step)] = np.linalg.inv(close_tips(y, frequencies))
+            z = np.linalg.inv(close_tips(y, frequencies))
+            found[("".join(group), step)] = from_cell(z, kt, cell) if shape == "square" else z
     return found
 
 
@@ -146,6 +160,7 @@ def rows(design, frequencies, tag=""):
                 w = ours(solver, f, kt, group)
                 theirs, mine = vswr(scatter(z[i], z0)), vswr(scatter(w, z0))
                 short = vswr(scatter(part[(group, step)][i], z0))
+                off = np.abs(scatter(z[i], z0) - scatter(w, z0)).max()
                 for p in range(len(theirs)):
                     plane = (
                         "D"
@@ -158,6 +173,7 @@ def rows(design, frequencies, tag=""):
                     yield {
                         "port": label, "plane": plane, "step": step, "shape": shape, "f": f, "theta": theta,
                         "z": z[i], "ours": w, "theirs": theirs[p], "mine": mine[p], "short": short[p],
+                        "off": off,
                     }  # fmt: skip
 
 
@@ -213,7 +229,8 @@ def main(words):
                 worst = max(some, key=lambda r: abs(r["mine"] - r["theirs"]))
                 print(f"{port} {plane}: largest difference {worst['mine'] - worst['theirs']:+.3f} at {worst['f'] / 1e9:.1f} GHz, "
                       f"{worst['theta']:.1f} deg; worst VSWR openEMS {max(r['theirs'] for r in some):.2f}, "
-                      f"radiantarray {max(r['mine'] for r in some):.2f}")  # fmt: skip
+                      f"radiantarray {max(r['mine'] for r in some):.2f}; largest difference in S "
+                      f"{max(r['off'] for r in some):.3f}")  # fmt: skip
     if "--shift" in words:
         for port, plane, step, shift in frequency_shift(design, found):
             print(f"{port} {plane} step {step}: radiantarray fits best {shift:+.2%} in frequency")

@@ -186,12 +186,15 @@ def vertical_lines(stack, metal, res, fmax):
     return np.array(lines), z
 
 
-def build(cell, field_axis, counts, whole, drive, band, res=None, patches="gap", feed="uniform"):
+def build(
+    cell, field_axis, counts, whole, drive, band,
+    res=None, patches="gap", feed="uniform", source=(0, 0),
+):  # fmt: skip
     """Model of ``cell`` as openEMS input, the ports it records and the edges as meshed.
 
     ``field_axis`` is the direction of the electric field, ``counts`` the number of cells along x
     and y, ``whole`` whether the phase may change along each axis, and ``drive`` the name of the
-    gap to excite in the first cell. ``patches`` says what lies above the origin, a gap or a patch.
+    gap to excite, in the cell ``source``. ``patches`` says what lies above the origin, a gap or a patch.
     ``feed`` is "uniform" for the definition of radiantarray, a uniform voltage across a strip gap,
     a resistance in ohms for a lumped port with the tip capacitors in place, or "current" for a
     uniform current in an otherwise empty gap.
@@ -310,8 +313,8 @@ def build(cell, field_axis, counts, whole, drive, band, res=None, patches="gap",
             if feed != "uniform":
                 add = partial(lumped_gap, resistance=feed)
             # Along an axis without phase steps only one image lies inside the walls: take it.
-            first_cell = all(i == 0 or not w for i, w in zip((n, m), whole, strict=True))
-            driven = name == drive and first_cell
+            here = all(i == s or not w for i, s, w in zip((n, m), source, whole, strict=True))
+            driven = name == drive and here
             if driven:
                 source_cell = (n, m)
             port = add(spec, lines, walls, sheet, gap, name, (n, m), centre, z, levels, driven)

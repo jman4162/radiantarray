@@ -1,4 +1,4 @@
-"""openEMS against itself, on finer cells and with a thicker, farther absorber.
+"""openEMS against itself: finer cells, a thicker and farther absorber, another cell driven.
 
 One cell between mirror walls is enough for broadside, where both designs have their highest VSWR.
 The x port of the dipoles has its highest at 54 degrees in the H-plane, so that row is repeated
@@ -11,30 +11,34 @@ import json
 
 import numpy as np
 from cells import designs
-from compare import LIMIT, dipoles, direction, scatter, single, vswr
+from compare import LIMIT, as_drawn, dipoles, direction, ours, scatter, single, vswr
 from jobs import prepare, table
-from run import RUNS
+from run import RUNS, modes
+
+import radiantarray as ra
 
 BAR = 0.1
 REPEATS = [  # design, port or patch alignment, repeated shape, shape of the first run
     ("dipoles", "x", "one", "line-x"),
     ("dipoles", "y", "one", "line-x"),
     ("dipoles", "x", "line-y", "line-y"),
-    ("slots", "gap", "one", "line-x"),
-    ("syed", "gap", "one", "line-x"),
+    ("slots", "gap", "one", "one"),
+    ("slots", "patch", "one", "one"),
+    ("syed", "gap", "one", "one"),
+    ("syed", "patch", "one", "one"),
 ]
 
 
 def current(name):
     """Whether a run is of the model that ``jobs.py`` describes now, not of an older one."""
     folder = RUNS / name
-    if not (folder / "raw.npz").exists():
+    if name not in table() or not (folder / "raw.npz").exists():
         return False
     (spec, *_), duration = prepare(**table()[name])
     return (folder / "spec.json").read_text() == json.dumps({**spec, "duration": duration})
 
 
-def main():
+def repeats():
     """Print the largest change of each repeat inside the scan range."""
     for design, port, shape, base in REPEATS:
         cell, z0, (lo, hi) = designs()[design]
@@ -43,10 +47,9 @@ def main():
         read = dipoles if design == "dipoles" else single(design)
         gaps = ("-feed", "-tip") if design == "dipoles" else ("",)
         first = read(base, f)
-        for tag in ("-fine", "-absorber"):
-            title = f"{design:8s}{port:4s}{shape:7s}{tag[1:]:9s}"
+        for tag in ("-fine", "-finest", "-absorber"):
+            title = f"{design:8s}{port:6s}{shape:7s}{tag[1:]:9s}"
             if not all(current(f"{design}-{port}-{shape}{g}{tag}") for g in gaps):
-                print(f"{title} not run yet")
                 continue
             points = []
             for (group, step), z in read(shape, f, tag).items():
@@ -68,5 +71,37 @@ def main():
             )
 
 
+def top_of_the_band():
+    """Print the slots at 14 GHz and broadside for each mesh and patch alignment."""
+    f = np.array([14e9])
+    for design in ("slots", "syed"):
+        cell, z0, _ = designs()[design]
+        here = ra.Solver(as_drawn(cell, RUNS / f"{design}-gap-one"), ra.Mesh())
+        mine = vswr(scatter(ours(here, f[0], np.zeros(2), "x"), z0))[0]
+        print(f"{design} at 14 GHz, broadside: radiantarray {mine:.3f}")
+        for patches in ("gap", "patch"):
+            found = []
+            for tag in ("", "-fine", "-finest"):
+                name = f"{design}-{patches}-one{tag}"
+                if current(name):
+                    z = modes(RUNS / name, f)[("x feed", 0, 0)][:, None, None]
+                    found.append(f"{vswr(scatter(z, z0))[0, 0]:.3f}")
+            print(f"    openEMS, {patches} over the middle of the feed: {', '.join(found)}")
+
+
+def moved():
+    """Print how much the response of a row depends on which of its cells is driven."""
+    name = "dipoles-x-line-y-feed"
+    if not current(f"{name}-moved"):
+        return
+    f = np.arange(3, 9.1, 0.5) * 1e9
+    a, b = (modes(RUNS / n, f) for n in (name, f"{name}-moved"))
+    same = [k for k in a if k in b]
+    worst = max(np.abs(a[k] / b[k] - 1).max() for k in same)
+    print(f"another cell driven: {len(same)} admittances, largest relative change {worst:.1e}")
+
+
 if __name__ == "__main__":
-    main()
+    repeats()
+    top_of_the_band()
+    moved()

@@ -4,7 +4,8 @@
     python jobs.py --list                       show the jobs and their size
 
 A job is named after the design, the field direction, the line or square of cells, and the gap that
-is driven. ``fine`` jobs repeat one with smaller cells, ``absorber`` jobs with a thicker absorber.
+is driven. ``fine`` and ``finest`` jobs repeat one with smaller cells, ``absorber`` jobs with a
+thicker absorber, the ``moved`` job with another cell driven.
 """
 
 import dataclasses
@@ -72,21 +73,28 @@ def table():
                         "design": design, "axis": "x", "cells": LINES[shape],
                         "drive": "x feed", "patches": patches,
                     }  # fmt: skip
+    # The response to a phase step must not depend on which cell of the row is driven.
+    moved = "dipoles-x-line-y-feed"
+    jobs[f"{moved}-moved"] = {**jobs[moved], "source": (0, 1)}
     for name, job in list(jobs.items()):
-        jobs[f"{name}-fine"] = {**job, "refine": True}
+        jobs[f"{name}-fine"] = {**job, "refine": 1}
+        jobs[f"{name}-finest"] = {**job, "refine": 2}
         jobs[f"{name}-absorber"] = {**job, "farther": True}
     return jobs
 
 
-def prepare(design, axis, cells, drive, patches="gap", refine=False, farther=False, feed="uniform"):
+def prepare(
+    design, axis, cells, drive,
+    patches="gap", refine=0, farther=False, feed="uniform", source=(0, 0),
+):  # fmt: skip
     """Model, ports and description of one job."""
     cell, _, band = designs()[design]
     res = MESH[design]
-    if refine:
+    for _ in range(refine):
         res = finer(res)
     if farther:
         res = dataclasses.replace(res, air=res.air * 1.3, absorber=res.absorber + 8)
-    return build(cell, axis, *cells, drive, band, res, patches, feed), DURATION[design]
+    return build(cell, axis, *cells, drive, band, res, patches, feed, source), DURATION[design]
 
 
 def start(name, job, threads):
@@ -104,7 +112,7 @@ def main(words):
     starts = tuple(w for w in words if w[0] not in "=-")
     chosen = {
         n: j for n, j in jobs.items()
-        if n in exact or (starts and n.startswith(starts) and not n.endswith(("fine", "absorber")))
+        if n in exact or (starts and n.startswith(starts) and not n.endswith(("fine", "finest", "absorber", "moved")))
     }  # fmt: skip
     if "--list" in words:
         for name, job in jobs.items():
