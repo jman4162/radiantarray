@@ -69,6 +69,8 @@ def direction(frequency, step, shape, pitch):
 def dipoles(shape, frequencies, tag="", keep=1.0):
     """Impedance matrices of the dipoles, ``{(polarizations, step): z}``."""
     pols = ["x", "y"]
+    lattice = designs()["dipoles"][0].lattice
+    pitch = (lattice.dx, lattice.dy)
     found = {}
     groups = [["x", "y"]] if shape == "square" else [[p] for p in pols]
     for group in groups:
@@ -78,6 +80,9 @@ def dipoles(shape, frequencies, tag="", keep=1.0):
             continue
         runs = {e: modes(RUNS / n, frequencies, keep) for e, n in names.items()}
         for step in steps(shape):
+            # The sources of the square sit on a zero of step (2, 2), which never radiates in band.
+            if np.isnan(direction(max(frequencies), step, shape, pitch)[1]):
+                continue
             y = np.empty((len(frequencies), len(ends), len(ends)), complex)
             for i, row in enumerate(ends):
                 for j, column in enumerate(ends):
@@ -131,7 +136,7 @@ def rows(design, frequencies, tag=""):
         cell = as_drawn(cell, next(RUNS.glob(f"{design}-gap-*{tag}/raw.npz")).parent)
     solver = ra.Solver(cell, ra.Mesh())
     read = dipoles if design == "dipoles" else single(design)
-    for shape in CELLS:
+    for shape in ("line-x", "line-y", "square"):  # repeat_check.py looks at the single cells
         full, part = (read(shape, frequencies, tag, keep) for keep in (1.0, 0.7))
         for (group, step), z in full.items():
             for i, f in enumerate(frequencies):
