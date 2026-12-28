@@ -40,16 +40,17 @@ def run(name, spec, ports=(), meta=None, duration=20e-9, threads=8, image=IMAGE)
     return folder
 
 
-def spectrum(record, frequencies, keep=1.0):
-    """Fourier integral of a recorded signal, whose second half fades out.
+def spectrum(record, frequencies, end=np.inf):
+    """Fourier integral of a recorded signal, which fades out from ``end / 2`` to ``end``.
 
     A row of cells holds guided waves that never decay. Cutting them off would spill their energy
-    into other frequencies; a smooth end keeps it where it is. ``keep`` shortens the record.
+    into other frequencies; a smooth end keeps it where it is. ``end`` is the planned length of the
+    run, not that of the record: a run whose fields have died out stops early, and is complete.
     """
-    record = record[: int(keep * len(record))]
+    record = record[record[:, 0] <= end]
     t, v = record[:, 0], record[:, 1]
-    fade = np.clip(2 * np.arange(len(t)) / max(len(t) - 1, 1) - 1, 0, 1)
-    v = v * (1 + np.cos(np.pi * fade)) / 2
+    if np.isfinite(end):
+        v = v * (1 + np.cos(np.pi * np.clip(2 * t / end - 1, 0, 1))) / 2
     return np.exp(-2j * np.pi * np.outer(frequencies, t)) @ v * (t[1] - t[0])
 
 
@@ -75,9 +76,10 @@ def modes(folder, frequencies, keep=1.0):
         # The update divides by the capacitance and half the loss of the cell, so both count.
         current = spec["source_charge"] / dt + spec.get("source_conductance", 0.0)
         source = source * current * np.exp(1j * np.pi * frequencies * dt)
+    end = keep * spec["duration"]
     groups: dict[str, list] = {}
     for port in ports:
-        total = sum(w * spectrum(raw[name], frequencies, keep) for name, w in port.probes)
+        total = sum(w * spectrum(raw[name], frequencies, end) for name, w in port.probes)
         groups.setdefault(port.name, []).append((port, total / source))
 
     def shape(port, m):

@@ -15,6 +15,7 @@ from run import IMAGE, run, spectrum
 from radiantarray.constants import C0, ETA0
 
 BAND = (5e9, 15e9)
+DURATION = 40e-9
 LENGTH = 20.0  # phase pi over this many millimetres
 
 
@@ -63,11 +64,11 @@ def impedance(plane, source, f, image, keep=1.0, **kw):
     """Sheet impedance from one run."""
     spec, shape, step = model(plane, source, **kw)
     tag = "-".join([plane, source, *(f"{k}{v}" for k, v in kw.items())])
-    raw = np.load(run(f"sheet/{tag}", spec, threads=2, image=image, duration=40e-9) / "raw.npz")
+    raw = np.load(run(f"sheet/{tag}", spec, threads=2, image=image, duration=DURATION) / "raw.npz")
     signal = raw["signal"]
     dt = signal[1, 0]
     s = spectrum(signal, f) * np.exp(-2j * np.pi * f * dt)
-    u, i = spectrum(raw["u0"], f, keep), spectrum(raw["i0"], f, keep)
+    u, i = (spectrum(raw[n], f, keep * DURATION) for n in ("u0", "i0"))
     if source == "voltage":
         # The source drives its current against the field. The loop around the sheet also takes in
         # the displacement current between its upper and lower side.

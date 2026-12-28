@@ -79,6 +79,7 @@ class Axis:
     def __init__(self, pitch, on_line, res):
         self.d, self.on_line, self.res = pitch, on_line, res
         self.fixed: set[float] = set()
+        self.whole_cells: set[tuple[float, float]] = set()
 
     def exact(self, x):
         """Put a line at ``x``."""
@@ -96,16 +97,29 @@ class Axis:
             self.fixed |= {round(x0 + s * h / 3, 9), round(x0 - s * 2 * h / 3, 9)}
 
     def patch_gaps(self, centres, halves, cells):
-        """Lines around the gaps of all patch sheets, which share their centres."""
+        """Lines around the gaps of all patch sheets, which share their centres.
+
+        Every gap edge gets a cell of its own, one third under the metal. A line inside that cell
+        would move the edge that the grid sees, so ``half`` leaves these cells whole.
+        """
         halves = sorted(halves)
         for c in {round(fold(c, self.d), 9) for c in centres}:
             wall = min(c, self.d / 2 - c) < 1e-9
             shift = 0.5 if wall and not self.on_line else 0.0
             h = halves[0] / (cells + shift - 1 / 3)
             lines = [(k + shift) * h for k in range(cells + 1)]
+            cells_at_edges = [(lines[-2], lines[-1])]
             for a in halves[1:]:
-                if a > lines[-1] * 1.02:
-                    lines.append((3 * a - lines[-1]) / 2)
+                room = a - lines[-1]
+                if room > 0.02 * a:
+                    size = min(1.5 * room, 2 * h)
+                    if room - 2 * size / 3 > 0.5 * h:
+                        lines.append(a - 2 * size / 3)
+                    cells_at_edges.append((lines[-1], a + size / 3))
+                    lines.append(a + size / 3)
+            for u, v in cells_at_edges:
+                for ends in ((c - v, c - u), (c + u, c + v)):
+                    self.whole_cells.add(tuple(sorted(round(abs(e), 9) for e in ends)))
             for v in lines:
                 for x in (c - v, c + v):
                     if -1e-9 <= x <= self.d / 2 + 1e-9:
@@ -127,6 +141,9 @@ class Axis:
         for i, (a, b) in enumerate(itertools.pairwise(fixed)):
             before = gaps[i - 1] if i else gaps[i]
             after = gaps[i + 1] if i + 1 < len(gaps) else gaps[i]
+            if (a, b) in self.whole_cells:
+                lines.append(b)
+                continue
             small = min(res.edge, before), min(res.edge, after)
             lines += [*grade(a, b, *small, res.largest, res.growth), b]
         return np.array(lines)

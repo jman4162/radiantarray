@@ -27,8 +27,9 @@ LINES = {
 MESH = {
     "puma": Resolution(edge=0.07, largest=0.3, vertical=0.07, air=8),
     "dipoles": Resolution(air=45, absorber=20),
-    "slots": Resolution(air=40, absorber=16),
-    "syed": Resolution(air=40, absorber=16),
+    # Patch sheets need thin cells above and below them: see patch_check.py.
+    "slots": Resolution(air=40, absorber=16, vertical=0.08, layer_cells=4),
+    "syed": Resolution(air=40, absorber=16, vertical=0.08, layer_cells=4),
 }
 DURATION = {"puma": 20e-9, "dipoles": 20e-9, "slots": 10e-9, "syed": 10e-9}
 

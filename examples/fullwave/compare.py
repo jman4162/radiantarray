@@ -7,7 +7,9 @@
 """
 
 import csv
+import pickle
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -19,7 +21,7 @@ from radiantarray.constants import C0
 
 DATA = Path(__file__).resolve().parents[2] / "tests" / "data" / "fullwave"
 CAP = 0.378e-12
-CELLS = {"line-x": (5, 1), "line-y": (1, 5), "square": (3, 3)}
+CELLS = {"one": (1, 1), "line-x": (5, 1), "line-y": (1, 5), "square": (3, 3)}
 LIMIT = {"dipoles": 60.0, "slots": 50.0, "syed": 50.0}
 
 
@@ -50,6 +52,8 @@ def close_tips(y, frequencies):
 def steps(shape):
     """Phase steps of a row or square, as mode numbers."""
     nx, ny = CELLS[shape]
+    if shape == "one":
+        return [(0, 0)]
     if shape == "square":
         return [(m, m) for m in range(1, nx)]
     return [(m, 0) for m in range(nx)] if nx > 1 else [(0, m) for m in range(ny)]
@@ -105,10 +109,26 @@ def ours(solver, frequency, kt, names):
     return z[np.ix_(pick, pick)]
 
 
+def as_drawn(cell, folder):
+    """The cell with its patch gaps as the grid of a run represents them.
+
+    One grid serves all sheets. The slabs of Syed et al. have gaps of 0.19 and 0.20 mm, too close
+    for separate lines, so both come out as 0.19 mm.
+    """
+    _, meta = pickle.loads((folder / "ports.pkl").read_bytes())
+    sheets = {
+        i: replace(s, gap=float(np.mean(meta["patch_gaps"][i])) * 1e-3)
+        for i, s in cell.stack.sheets.items()
+    }
+    return replace(cell, stack=replace(cell.stack, sheets=sheets))
+
+
 def rows(design, frequencies, tag=""):
     """One row per polarization, direction and frequency inside the scan range."""
     cell, z0, _ = designs()[design]
     pitch = (cell.lattice.dx, cell.lattice.dy)
+    if design != "dipoles":
+        cell = as_drawn(cell, next(RUNS.glob(f"{design}-gap-*{tag}/raw.npz")).parent)
     solver = ra.Solver(cell, ra.Mesh())
     read = dipoles if design == "dipoles" else single(design)
     for shape in CELLS:
@@ -136,6 +156,39 @@ def rows(design, frequencies, tag=""):
                     }  # fmt: skip
 
 
+def frequency_shift(design, found):
+    """Fractional frequency shift that brings radiantarray closest to openEMS, per scan step.
+
+    A steep curve turns a small shift into a large VSWR difference, so the two belong together.
+    """
+    cell, z0, _ = designs()[design]
+    pitch = (cell.lattice.dx, cell.lattice.dy)
+    solver = ra.Solver(cell, ra.Mesh())
+    groups: dict = {}
+    for r in found:
+        groups.setdefault((r["port"], r["plane"], r["shape"], r["step"]), []).append(r)
+    trial = np.linspace(-0.02, 0.02, 9)
+    for (port, plane, shape, step), some in groups.items():
+        if len(some) < 4:
+            continue
+        kt, _ = direction(some[0]["f"], step, shape, pitch)
+        names = "xy" if plane == "D" else port
+        miss = [
+            sum(
+                np.sum(
+                    np.abs(
+                        scatter(ours(solver, r["f"] * (1 + t), kt, names), z0) - scatter(r["z"], z0)
+                    )
+                    ** 2
+                )
+                for r in some
+            )
+            for t in trial
+        ]
+        a, b, _ = np.polyfit(trial, miss, 2)
+        yield port, plane, step, -b / (2 * a)
+
+
 def main(words):
     """Print the comparison of one design and, if asked, store the openEMS curves."""
     design = next(w for w in words if not w.startswith("-"))
@@ -156,6 +209,9 @@ def main(words):
                 print(f"{port} {plane}: largest difference {worst['mine'] - worst['theirs']:+.3f} at {worst['f'] / 1e9:.1f} GHz, "
                       f"{worst['theta']:.1f} deg; worst VSWR openEMS {max(r['theirs'] for r in some):.2f}, "
                       f"radiantarray {max(r['mine'] for r in some):.2f}")  # fmt: skip
+    if "--shift" in words:
+        for port, plane, step, shift in frequency_shift(design, found):
+            print(f"{port} {plane} step {step}: radiantarray fits best {shift:+.2%} in frequency")
     if "--write" in words:
         DATA.mkdir(parents=True, exist_ok=True)
         with (DATA / f"{design}.csv").open("w", newline="") as handle:
@@ -178,7 +234,7 @@ def main(words):
                 values = [f"{v:.5g}" for q in r["z"].ravel() for v in (q.real, q.imag)]
                 w.writerow(
                     [
-                        r["port"],
+                        "xy" if r["plane"] == "D" and design == "dipoles" else r["port"],
                         r["plane"],
                         *CELLS[r["shape"]],
                         *r["step"],
