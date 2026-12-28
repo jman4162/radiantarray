@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "radiantarray"
-version = "0.1.0"
+version = "0.1.1"
 description = "Infinite-array design of wideband, wide-scan, single- and dual-polarized printed phased-array radiators"
 readme = "README.md"
 requires-python = ">=3.11"

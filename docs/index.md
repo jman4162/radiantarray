@@ -36,7 +36,7 @@ If you use `radiantarray` in academic work, please cite the version you used:
   author  = {Hodge, John},
   title   = {radiantarray: Infinite-array design of wideband, wide-scan printed phased-array radiators},
   year    = {2026},
-  version = {0.1.0},
+  version = {0.1.1},
   url     = {https://github.com/jman4162/radiantarray},
   license = {Apache-2.0}
 }

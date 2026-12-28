@@ -1,7 +1,8 @@
 # Accuracy
 
 Nothing here compares with a measurement of a design made with this package. The references are
-exact solutions, published numbers, HFSS and CST curves printed in papers, and another solver. The
+exact solutions, published numbers, HFSS and CST curves printed in papers, and other solvers. The two
+worked designs have a [section of their own](#full-wave-check-of-the-worked-designs). The
 tolerances were fixed before the solver was written and have not been changed. On the default mesh
 some benchmarks moved by more than the 3 percent allowed for refinement (4.5 percent for Fig. 5, 3.4
 to 5.1 percent for Table IV), so the Pozar and PUMA rows use a finer one.
@@ -47,14 +48,98 @@ patch slabs. The result follows the CST curves at broadside and in the E-plane w
 0.4, and misses the H-plane by up to 0.7. The paper leaves the geometry open: it gives the backing
 once as 1.8 mm and once as 1.746 mm plus 0.254 mm, and it states a total height of 7.1 mm where its
 tables add up to 9.25 mm. Sixteen readings of the text were tried, and none met the tolerance. The
-table uses the one closest overall. Until a design with an unambiguous geometry has been compared,
-treat VSWR under several patch slabs as uncertain by a few tenths.
+table uses the one closest overall.
+
+openEMS was given the same reading, with every patch drawn, and departs from the CST curves in the
+same way:
+
+| | GHz | CST, read | openEMS | Ours |
+|---|---|---|---|---|
+| Broadside | 14 | 1.60 | 1.86 | 1.98 |
+| E 50 | 12.61 | 1.41 | 1.56 | 1.55 |
+| H 50 | 8.41 | 1.74 | 1.10 | 1.05 |
+| H 50 | 12.61 | 1.55 | 1.42 | 1.49 |
+
+These are the only two frequencies in the band where the openEMS model reaches exactly 50 degrees, so
+the largest miss, near 9 GHz, was not repeated itself. Our column uses gaps of 0.19 mm in the second
+slab, as drawn in openEMS; the table above uses the printed 0.20 mm. Over the band openEMS and this
+package stay within 0.13 of each other at broadside and in both planes.
+
+- **H-plane.** The miss is not a numerical error of this solver or its patch model. What remains is
+  our reading of the paper, the position of the patches, the feed, the metal thickness, or the values
+  read from the printed curve.
+- **Broadside at 14 GHz.** Here the position of the patches over the slots matters, and this package
+  does not model it. With a gap between patches over the middle of the feed openEMS gives 1.86, and
+  1.79 on the finest cells. With a patch there it gives 1.98 and 1.97. So this package can be 0.20
+  away from openEMS, about half of the miss.
+
+The rows stay at "no", since the published curves have not been reproduced.
 
 **Effective permittivity of the first slab.** The published 8.4 comes from the authors' sheet
 model, and this package gets 7.73, a hair outside the 8 percent tolerance. Meshing the patches
 supports the lower value: the sheet model here agrees with meshed patches within 5 percent for all
 three slabs of Table II, for both polarizations and up to 60 degrees, and for a sheet under a cover
 of permittivity 2.2 or 6.
+
+## Full-wave check of the worked designs
+
+Both [worked designs](designs.md) were solved with openEMS 0.37.0, a time-domain solver that shares
+no code with this package. It meshes every patch where this package uses a sheet model. Ports are the
+same ideal gaps, and metal has no thickness or loss in either. The openEMS models are drawn from this
+package's own description of the cell, so an error there would show in both; a test compares the
+drawn heights and widths with numbers typed in by hand. The tolerances on VSWR were fixed before the
+first run.
+
+| Design | Plane and angles | Largest difference in VSWR | Bar | Met | Largest difference in S |
+|---|---|---|---|---|---|
+| Connected slots, 7 to 14 GHz | E and H, 0 to 50 deg | 0.096, broadside at 14 GHz | 0.3 | yes | 0.039 |
+| Connected slots, 10.5 to 14 GHz | D, 36 to 51 deg | 0.048 | 0.3 | yes | 0.030 |
+| Coupled dipoles, both ports, 3 to 9 GHz | E and H, 0 to 59 deg | 0.120, broadside at 9 GHz | 0.3 | yes | 0.024 |
+| Coupled dipoles, both ports, 7 to 9 GHz | D, 40 to 55 deg | 0.037 | 0.3 | yes | 0.021 |
+
+The slots have a VSWR between 1.0 and 1.4 everywhere, so a bar of 0.3 says little about them. The last
+column is the difference of the complex scattering parameters. A solver that ignored the scan angle,
+or took the E-plane for the H-plane, would be off by 0.19 to 0.26 there. The tests hold this column
+below 0.1, a bar added after the results were known.
+
+![Active VSWR of both designs against frequency: curves from this package and circles from openEMS close to them](figures/full_wave.png)
+
+*Lines: this package. Circles: openEMS. A fixed phase step between cells is a scan angle that falls
+with frequency: 72 degrees per cell is 54 degrees at 6 GHz for the dipoles, and 50 degrees at 9 GHz
+for the slots.*
+
+Both designs keep their goal at every point solved with openEMS. Its highest VSWR is 1.40 for the slots, where the goal is 2,
+and 2.79 for the dipoles, where it is 3. This package gives 1.31 and 2.67 at the same two points.
+For the dipoles the closest fit comes from solving 0.1 to 0.6 percent higher in frequency here. The
+curves of the slots are too flat for such a fit: it gives anything from -1.5 to +1.9 percent. With a
+patch instead of a gap over the middle of the slot feed the largest difference is 0.093, checked in
+the E-plane.
+
+openEMS has no boundary with a phase shift, so it scans in steps: a row of five cells between mirror
+walls holds five phase steps, and a square of three by three gives the diagonal plane. Angles between
+the steps were not compared. A narrow blind spot there would not show in this check.
+
+openEMS itself was checked too, the first two rows before any design was solved:
+
+| Check of openEMS | Result | Bar | Met |
+|---|---|---|---|
+| Resistance of the ideal current sheet to 60 deg, exact value known | 0.50% off | 2% | yes |
+| Blind angle of PUMA Table IV without holes, HFSS 39.3 deg | 39.2 deg | 1.5 deg | yes |
+| One cell at broadside, all designs, on two finer meshes, change in VSWR | 0.067 | 0.1 | yes |
+| One cell at broadside, all designs, thicker absorber farther away, change in VSWR | 0.001 | 0.1 | yes |
+| Dipoles, x port, H-plane to 59 deg, finer cells and thicker absorber, change in VSWR | 0.018 | 0.1 | yes |
+| Dipoles in EMerge 3.0.10 (finite elements), 30 points to 54 deg, VSWR | 0.054 apart | 0.3 | yes |
+| Dipoles in EdgeFEM 1.1.1 (finite elements), 14 points at broadside, VSWR | 0.065 apart | 0.3 | yes |
+
+Driving another cell of that row changes the response to each phase step by 0.003 percent, as it
+should when the walls repeat the row without end. The rows of the slots and the diagonal squares were
+not repeated on a finer mesh.
+
+EMerge and EdgeFEM model the feed gap in other ways, so openEMS was run again with each of their
+feeds. `tests/test_fullwave.py` repeats the comparisons from stored curves without any of these
+solvers, and
+[`examples/fullwave`](https://github.com/jman4162/radiantarray/tree/main/examples/fullwave) has the
+scripts that made them.
 
 ## Other checks in the test suite
 

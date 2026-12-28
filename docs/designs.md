@@ -1,9 +1,11 @@
 # Worked designs
 
 Both designs came out of `optimize` and are stored in `examples/`. Every number was solved again on
-a finer mesh than the search used, and the worst VSWR in the design band on a denser scan grid too. Neither has been built or simulated with
-a real feed. `python examples/design_details.py` prints the numbers that the two design scripts do
-not, in about a minute.
+a finer mesh than the search used, and the worst VSWR in the design band on a denser scan grid too.
+With ideal feed gaps, openEMS agrees with both within 0.12 in VSWR
+([full-wave check](validation.md#full-wave-check-of-the-worked-designs)). Neither has been built, or
+simulated with a real feed. `python examples/design_details.py` prints the numbers that the two
+design scripts do not, in about a minute.
 
 ## Connected slots, 7 to 14 GHz
 
@@ -26,9 +28,11 @@ and at 50 degrees.
   worst case over the band. One polarization alone cannot correct it.
 - **Tolerances.** With slot width, feed gap and patch gaps moved by 0.02 mm and layers by 5 percent,
   the worst VSWR of 20 random draws was 1.65.
-- **How far to trust it.** For a published design of this kind the VSWR here differs from CST by up
-  to 0.7 ([Accuracy](validation.md)). The closed form shares the patch model, so its agreement does
-  not settle that. Simulate this design in a full-wave solver before relying on the margin.
+- **Full-wave check.** With every patch drawn, openEMS gives a worst VSWR of 1.40, at broadside and
+  14 GHz, where the table has 1.31. At every angle and frequency compared, to 50 degrees, the two
+  are within 0.1. On finer cells openEMS comes down to 1.37. The closed form shares the patch model of the solver, so its agreement says less.
+- **What is still open.** The feed. A published design of this kind differs from its CST curves by up
+  to 0.7 here, and openEMS shows the same miss ([Accuracy](validation.md#the-misses)).
 
 Run `python examples/connected_slot_octave.py` to repeat the check, or add `--search` to repeat the
 search, which takes about five minutes with five processes.
@@ -57,6 +61,8 @@ not radiate, so power coupled into the other polarization counts as reflected.
   9 GHz and 15 at 9.5 GHz, so a thicker substrate pulls that edge into the band. Before using this
   design, search again over a wider band to gain margin.
 - **Mesh.** At 9 GHz and broadside, the worst point, a much finer mesh gives 2.70.
+- **Full-wave check.** At the same point openEMS gives 2.79, and 2.76 on finer cells. The goal of 3
+  holds in both solvers, with even less margin than the table shows.
 - **Size.** 12.34 mm pitch, which is 0.37 wavelengths at 9 GHz. 32.8 mm from ground to top, a third
   of a wavelength at 3 GHz.
 - **Port coupling** reaches -7.2 dB within the scan volume.

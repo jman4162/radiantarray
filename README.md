@@ -20,7 +20,7 @@ The solver is a periodic method of moments written with NumPy and SciPy. One fre
 direction takes 5 to 100 ms on a laptop for the cells above, and longer for hair-thin strips.
 
 **Status: alpha.** Checked against published results, HFSS and CST curves from the literature and
-another solver. Some comparisons miss their targets, listed [below](#how-accurate-is-it). Nothing
+full-wave solvers. Some comparisons miss their targets, listed [below](#how-accurate-is-it). Nothing
 designed with it has been built.
 
 ![Reflection against scan angle for a printed-dipole array, with peaks at the published blind angles](https://raw.githubusercontent.com/jman4162/radiantarray/main/docs/figures/blindness.png)
@@ -60,8 +60,8 @@ design search.
 
 | Design | Goal | Worst active VSWR | Catch |
 |---|---|---|---|
-| Connected slots under patch slabs, one polarization, 7 to 14 GHz, scan to 50 degrees | 2 | 1.41 | VSWR of a published design of this kind differs from CST by up to 0.7 |
-| Coupled dipoles, two polarizations, 3 to 9 GHz, scan to 60 degrees | 3 | 2.67 | 3.51 with dimensions and materials off by 2 percent; the feed is not designed |
+| Connected slots under patch slabs, one polarization, 7 to 14 GHz, scan to 50 degrees | 2 | 1.41 | Cross-polarization of -10.5 dB at 45 degrees; the feed is not designed |
+| Coupled dipoles, two polarizations, 3 to 9 GHz, scan to 60 degrees | 3 | 2.67 | 2.79 in openEMS, and 3.51 with dimensions and materials off by 2 percent; the feed is not designed |
 
 [Dimensions, curves and limits](https://github.com/jman4162/radiantarray/blob/main/docs/designs.md)
 of both. The scripts are in `examples/`.
@@ -75,6 +75,8 @@ of both. The scripts are in `examples/`.
 | HFSS, in Holland and Vouvakis 2012 | Four blind angles of coupled dipoles | 0.8 degrees |
 | CST, in Syed et al. 2016 | Resonance of connected slots under patches, three scan angles | 4% in frequency |
 | CST, same paper | VSWR of an octave design with three patch slabs | up to 0.4, and **0.7 in the H-plane; the target was 0.3** |
+| openEMS, same reading of that paper | VSWR of the same design | 0.13, or 0.20 on its finest mesh |
+| openEMS, both designs above | Active VSWR in the E-, D- and H-planes | 0.12; the target was 0.3 |
 | EdgeCEM, 11 by 11 dipoles | Couplings and active reflection of the centre element | 0.04 |
 
 The largest difference is given. [The full table](https://github.com/jman4162/radiantarray/blob/main/docs/validation.md) has every row, its tolerance,
@@ -115,7 +117,7 @@ If you use `radiantarray` in academic work, please cite the version you used:
   author  = {Hodge, John},
   title   = {radiantarray: Infinite-array design of wideband, wide-scan printed phased-array radiators},
   year    = {2026},
-  version = {0.1.0},
+  version = {0.1.1},
   url     = {https://github.com/jman4162/radiantarray},
   license = {Apache-2.0}
 }
