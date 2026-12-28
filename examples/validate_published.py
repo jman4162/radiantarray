@@ -81,6 +81,14 @@ def syed_table1():
     return cell, slab
 
 
+# VSWR of the design below at 7, 8, ... 14 GHz, read from the CST curves of the paper.
+SYED_CST = {
+    "broadside": [1.08, 1.06, 1.10, 1.16, 1.25, 1.33, 1.42, 1.60],
+    "E 50": [1.35, 1.10, 1.37, 1.53, 1.55, 1.43, 1.40, 1.60],
+    "H 50": [1.60, 1.72, 1.78, 1.76, 1.66, 1.57, 1.53, 1.63],
+}
+
+
 def syed_table3():
     """The octave-band design of Tables II and III; the cell and its slabs."""
     p = 1.862 * MM
@@ -165,11 +173,8 @@ def slots():
         add("Effective permittivity of a patch slab", "Syed et al. 2016, their model",
             item.effective_permittivity, want, 0.08, relative=True)  # fmt: skip
     solver = ra.Solver(cell)
-    for name, theta, phi, curve in (
-        ("broadside", 0, 0, [1.08, 1.06, 1.10, 1.16, 1.25, 1.33, 1.42, 1.60]),
-        ("E 50", 50, E, [1.35, 1.10, 1.37, 1.53, 1.55, 1.43, 1.40, 1.60]),
-        ("H 50", 50, H, [1.60, 1.72, 1.78, 1.76, 1.66, 1.57, 1.53, 1.63]),
-    ):
+    for name, theta, phi in (("broadside", 0, 0), ("E 50", 50, E), ("H 50", 50, H)):
+        curve = SYED_CST[name]
         z = np.array([solve(solver, f * 1e9, theta, phi).z[0, 0] for f in range(7, 15)])
         g = np.abs((z - 70) / (z + 70))
         worst = np.abs((1 + g) / (1 - g) - curve).max()
