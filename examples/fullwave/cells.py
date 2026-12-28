@@ -297,21 +297,29 @@ def build(cell, field_axis, counts, whole, drive, band, res=None, patches="gap",
     for sheet, gap, name in gaps:
         for n, m in copies():
             centre = (gap.x / MM + n * d[0], gap.y / MM + m * d[1])
-            # What the other polarization would show on a wall is zero, so leave it out.
             field_along = "yx"["xy".index(gap.axis)] if sheet.kind == "slot" else gap.axis
-            room = 1e-9 if field_along == field_axis else -1e-3
-            if all(walls[k][0] - room <= centre[k] <= walls[k][1] + room for k in (0, 1)):
-                add = slot_gap if sheet.kind == "slot" else strip_gap
-                if feed != "uniform":
-                    add = partial(lumped_gap, resistance=feed)
-                # Along an axis without phase steps only one image lies inside the walls: take it.
-                first_cell = all(i == 0 or not w for i, w in zip((n, m), whole, strict=True))
-                driven = name == drive and first_cell
-                if driven:
-                    source_cell = (n, m)
-                ports.append(
-                    add(spec, lines, walls, sheet, gap, name, (n, m), centre, z, levels, driven)
-                )
+            if not all(walls[k][0] - 1e-9 <= centre[k] <= walls[k][1] + 1e-9 for k in (0, 1)):
+                continue
+            # The other polarization gives no voltage on a wall, so it needs no probes there. Its
+            # resistors and capacitors still matter: without them the open gaps ring.
+            on_wall = any(abs(centre[k] - w) < 1e-3 for k in (0, 1) for w in walls[k])
+            silent = field_along != field_axis and on_wall
+            if silent and feed in ("uniform", "current"):
+                continue
+            add = slot_gap if sheet.kind == "slot" else strip_gap
+            if feed != "uniform":
+                add = partial(lumped_gap, resistance=feed)
+            # Along an axis without phase steps only one image lies inside the walls: take it.
+            first_cell = all(i == 0 or not w for i, w in zip((n, m), whole, strict=True))
+            driven = name == drive and first_cell
+            if driven:
+                source_cell = (n, m)
+            port = add(spec, lines, walls, sheet, gap, name, (n, m), centre, z, levels, driven)
+            if silent:
+                unused = {probe for probe, _ in port.probes}
+                spec["voltage"] = [v for v in spec["voltage"] if v["name"] not in unused]
+            else:
+                ports.append(port)
     if not spec["materials"]:
         del spec["materials"]
     meta = {
