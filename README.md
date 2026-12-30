@@ -1,5 +1,7 @@
 # radiantarray
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25778754.svg)](https://doi.org/10.5281/zenodo.25778754)
+
 Design wideband, wide-scan elements for phased arrays, in Python. `radiantarray` solves one cell
 of an infinite array of printed elements, in one or two polarizations, at any scan angle, and
 searches for dimensions that keep it matched over a band and a scan volume.
@@ -118,12 +120,14 @@ If you use `radiantarray` in academic work, please cite the version you used:
   title   = {radiantarray: Infinite-array design of wideband, wide-scan printed phased-array radiators},
   year    = {2026},
   version = {0.1.1},
+  doi     = {10.5281/zenodo.25778754},
   url     = {https://github.com/jman4162/radiantarray},
   license = {Apache-2.0}
 }
 ```
 
-BibTeX styles that do not know `@software` treat it as `@misc`.
+This DOI covers all versions, and [Zenodo](https://doi.org/10.5281/zenodo.25778754) lists a separate
+one for each release since 0.1.1. BibTeX styles that do not know `@software` treat it as `@misc`.
 
 ## License
 
